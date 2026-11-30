@@ -1,0 +1,267 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>AI Teacher — Lớp học trực tuyến cục bộ</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%231b5e4b'/%3E%3Ctext x='16' y='21.5' text-anchor='middle' font-family='Segoe UI,Arial,sans-serif' font-size='14' font-weight='700' fill='%23ffffff'%3EAI%3C/text%3E%3C/svg%3E">
+  <link rel="stylesheet" href="./styles.css">
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Global header -->
+    <header class="topbar">
+      <div class="topbar-brand">
+        <span class="brand-mark" aria-hidden="true">AI</span>
+        <div>
+          <h1 class="brand-title">AI Teacher</h1>
+          <p class="brand-subtitle">Trợ lý giảng bài và theo dõi tập trung tại máy</p>
+        </div>
+      </div>
+
+      <div class="topbar-meta">
+        <div id="backend-status" class="status-chip status-chip--loading" role="status" aria-live="polite">
+          <span class="status-dot" aria-hidden="true"></span>
+          <span id="backend-status-text">Đang kiểm tra máy chủ...</span>
+        </div>
+      </div>
+    </header>
+
+    <!-- Global offline / connection banner -->
+    <div id="global-banner" class="banner banner--warning" role="alert" hidden>
+      <div class="banner-body">
+        <strong id="global-banner-title">Chưa kết nối được máy chủ</strong>
+        <p id="global-banner-message">Hãy chạy backend FastAPI trước, sau đó tải lại hoặc bấm thử kết nối lại.</p>
+      </div>
+      <button id="btn-retry-health" type="button" class="btn btn--secondary btn--sm">Thử lại</button>
+    </div>
+
+    <!-- VIEW 1: Setup / Lesson selection -->
+    <main id="view-setup" class="setup-view">
+      <section class="panel setup-create" aria-labelledby="create-heading">
+        <div class="panel-header">
+          <h2 id="create-heading">Soạn bài giảng mới</h2>
+          <p class="panel-desc">Nhập chủ đề muốn học để giáo viên AI chia thành các đoạn giảng ngắn, dễ theo dõi.</p>
+        </div>
+
+        <form id="lesson-form" class="lesson-form" novalidate>
+          <div class="field">
+            <label for="input-topic">Chủ đề bài học <span class="required-mark" aria-hidden="true">*</span></label>
+            <input
+              id="input-topic"
+              name="topic"
+              type="text"
+              required
+              maxlength="200"
+              placeholder="Ví dụ: Định lý Pythagoras, Quang hợp ở thực vật, Câu điều kiện tiếng Anh..."
+              autocomplete="off"
+            >
+          </div>
+
+          <div class="field-row">
+            <div class="field">
+              <label for="input-grade">Lớp hoặc trình độ</label>
+              <input
+                id="input-grade"
+                name="grade"
+                type="text"
+                maxlength="60"
+                placeholder="Ví dụ: Lớp 8, Đại học năm nhất"
+                autocomplete="off"
+              >
+            </div>
+
+            <div class="field field--narrow">
+              <label for="input-duration">Thời lượng (phút)</label>
+              <input
+                id="input-duration"
+                name="duration_minutes"
+                type="number"
+                min="3"
+                max="60"
+                step="1"
+                value="10"
+              >
+            </div>
+          </div>
+
+          <div id="create-form-error" class="form-error" role="alert" hidden></div>
+
+          <div class="form-actions">
+            <button id="btn-create-lesson" type="submit" class="btn btn--primary">
+              Tạo bài giảng
+            </button>
+          </div>
+        </form>
+
+        <div class="privacy-strip">
+          <svg class="privacy-icon" viewBox="0 0 20 20" fill="none" aria-hidden="true">
+            <path d="M10 2.5L4 5v4.5c0 3.7 2.55 7.1 6 8 3.45-.9 6-4.3 6-8V5l-6-2.5z" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/>
+            <path d="M7.5 10l1.7 1.7 3.3-3.4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+          <span>Hình ảnh camera chỉ xử lý trên máy này. Không lưu ảnh hay video.</span>
+        </div>
+      </section>
+
+      <section class="panel setup-list" aria-labelledby="list-heading">
+        <div class="panel-header panel-header--row">
+          <div>
+            <h2 id="list-heading">Bài giảng đã tạo</h2>
+            <p class="panel-desc">Chọn một bài giảng trong danh sách rồi vào lớp.</p>
+          </div>
+          <button id="btn-refresh-lessons" type="button" class="btn btn--ghost btn--sm">Làm mới</button>
+        </div>
+
+        <div id="lessons-empty" class="empty-state" hidden>
+          <p class="empty-title">Chưa có bài giảng nào</p>
+          <p class="empty-desc">Nhập chủ đề ở khung bên trái và bấm <strong>Tạo bài giảng</strong> để bắt đầu.</p>
+        </div>
+
+        <ul id="lessons-list" class="lessons-list" role="listbox" aria-label="Danh sách bài giảng"></ul>
+
+        <div class="list-footer">
+          <button id="btn-enter-class" type="button" class="btn btn--primary" disabled>
+            Vào lớp
+          </button>
+        </div>
+      </section>
+    </main>
+
+    <!-- VIEW 2: Classroom -->
+    <main id="view-classroom" class="classroom-view" hidden>
+      <!-- Classroom bar -->
+      <section class="classroom-bar" aria-label="Thông tin buổi học">
+        <div class="classroom-bar-left">
+          <button id="btn-back-setup" type="button" class="btn btn--ghost btn--sm">Quay lại danh sách</button>
+          <div class="classroom-lesson-meta">
+            <h2 id="classroom-title" class="classroom-title">Tên bài giảng</h2>
+            <p id="classroom-subtitle" class="classroom-subtitle"></p>
+          </div>
+        </div>
+
+        <div class="classroom-bar-right">
+          <span id="fsm-badge" class="fsm-badge fsm-badge--idle" title="Trạng thái bài giảng">Chờ bắt đầu</span>
+          <button id="btn-toggle-tts" type="button" class="btn btn--secondary btn--sm" aria-pressed="true">
+            Giọng đọc: Bật
+          </button>
+        </div>
+      </section>
+
+      <div class="classroom-grid">
+        <!-- Left column: Lecture Board -->
+        <section class="lecture-column" aria-label="Nội dung bài giảng">
+          <div class="lecture-stage">
+            <div class="lecture-progress-header">
+              <div class="progress-text">
+                <span id="chunk-progress-label">Đoạn 0 / 0</span>
+                <span id="speaking-indicator" class="speaking-indicator" hidden>Đang đọc</span>
+              </div>
+              <div class="progress-track" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="chunk-progress-track">
+                <div id="chunk-progress-fill" class="progress-fill" style="width: 0%"></div>
+              </div>
+            </div>
+
+            <article id="lecture-active-card" class="lecture-active-card" aria-live="polite">
+              <p id="lecture-active-text" class="lecture-active-text">
+                Bấm <strong>Bắt đầu</strong> để giáo viên bắt đầu giảng bài.
+              </p>
+              <div id="lecture-end-box" class="lecture-end-box" hidden>
+                <p class="lecture-end-heading">Kết thúc buổi học</p>
+                <p id="lecture-end-text" class="lecture-end-text"></p>
+              </div>
+            </article>
+
+            <div class="lecture-controls">
+              <button id="btn-start-lecture" type="button" class="btn btn--primary">Bắt đầu</button>
+              <button id="btn-pause-lecture" type="button" class="btn btn--secondary" hidden>Tạm dừng</button>
+              <button id="btn-resume-lecture" type="button" class="btn btn--primary" hidden>Tiếp tục</button>
+              <span id="ws-status-note" class="ws-status-note" role="status" aria-live="polite"></span>
+            </div>
+          </div>
+
+          <section class="panel chunk-outline-panel" aria-labelledby="outline-heading">
+            <div class="panel-header panel-header--compact">
+              <h3 id="outline-heading">Tiến trình các đoạn giảng</h3>
+            </div>
+            <ol id="chunk-outline" class="chunk-outline"></ol>
+          </section>
+        </section>
+
+        <!-- Right column: Camera + Dialogue -->
+        <aside class="sidebar-column" aria-label="Theo dõi tập trung và hội thoại">
+          <!-- Camera & Attention -->
+          <section class="panel attention-panel" aria-labelledby="attention-heading">
+            <div class="panel-header panel-header--row panel-header--compact">
+              <h3 id="attention-heading">Theo dõi tập trung</h3>
+              <button id="btn-toggle-camera" type="button" class="btn btn--ghost btn--sm">Tắt camera</button>
+            </div>
+
+            <div class="camera-stage">
+              <video id="camera-video" class="camera-video" autoplay playsinline muted></video>
+              <div id="camera-placeholder" class="camera-placeholder">
+                <p id="camera-placeholder-text">Đang chuẩn bị camera...</p>
+              </div>
+              <div id="attention-pill" class="attention-pill attention-pill--off" role="status" aria-live="polite">
+                <span class="attention-dot" aria-hidden="true"></span>
+                <span id="attention-label">Chưa theo dõi</span>
+              </div>
+            </div>
+
+            <div class="attention-meter-row">
+              <span class="attention-meter-label">Mức tập trung</span>
+              <div class="attention-bar">
+                <div id="attention-bar-fill" class="attention-bar-fill" style="width: 0%"></div>
+              </div>
+              <span id="attention-score-text" class="attention-score-text">--</span>
+            </div>
+
+            <p id="camera-notice" class="camera-notice" hidden></p>
+            <p class="privacy-caption">Hình ảnh camera chỉ xử lý trên máy này</p>
+          </section>
+
+          <!-- Dialogue / Q&A -->
+          <section class="panel chat-panel" aria-labelledby="chat-heading">
+            <div class="panel-header panel-header--compact">
+              <h3 id="chat-heading">Hỏi đáp với giáo viên</h3>
+              <p class="panel-desc">Đặt câu hỏi bất cứ lúc nào — bài giảng sẽ tự dừng để giải đáp.</p>
+            </div>
+
+            <div id="chat-messages" class="chat-messages" role="log" aria-live="polite" aria-relevant="additions">
+              <div class="chat-empty" id="chat-empty">
+                Chưa có câu hỏi nào. Gõ vào ô bên dưới hoặc giữ nút <strong>Giơ tay hỏi</strong> để nói.
+              </div>
+            </div>
+
+            <div id="stt-status" class="stt-status" role="status" aria-live="polite" hidden></div>
+
+            <form id="question-form" class="chat-composer" autocomplete="off">
+              <label for="input-question" class="sr-only">Nhập câu hỏi cho giáo viên</label>
+              <input
+                id="input-question"
+                type="text"
+                placeholder="Nhập câu hỏi của em..."
+                maxlength="500"
+              >
+              <button
+                id="btn-raise-hand"
+                type="button"
+                class="btn btn--secondary btn--hold"
+                title="Giữ để nói câu hỏi bằng giọng nói"
+                hidden
+              >
+                Giơ tay hỏi
+              </button>
+              <button id="btn-send-question" type="submit" class="btn btn--primary">Gửi</button>
+            </form>
+          </section>
+        </aside>
+      </div>
+    </main>
+  </div>
+
+  <!-- Reminder & Notification Toast Stack -->
+  <div id="toast-container" class="toast-container" aria-live="assertive" aria-atomic="true"></div>
+
+  <script type="module" src="./js/app.js"></script>
+</body>
+</html>
